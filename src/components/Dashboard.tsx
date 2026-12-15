@@ -15,13 +15,15 @@ const VIEWS: { id: ViewId; label: string; role: string }[] = [
   { id: "anand", label: "Mr. Anand", role: "Owner" },
 ];
 
-const PIN_KEY = "anchorline_pin";
+const PIN_KEY = "anchorline_pin"; // optional per-view PIN (only if DASHBOARD_PIN_* is configured)
+const ADMIN_KEY = "anchorline_admin_pin"; // admin PIN for manual actions (KARTHIK_ADMIN_PIN)
 
 export default function Dashboard({ initialView, initialFamily }: { initialView: ViewId; initialFamily: number }) {
   const [view, setView] = useState<ViewId>(initialView);
   const [family, setFamily] = useState(initialFamily);
   const [pin, setPin] = useState("");
   const [pinInput, setPinInput] = useState("");
+  const [adminPin, setAdminPin] = useState("");
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
@@ -30,7 +32,14 @@ export default function Dashboard({ initialView, initialFamily }: { initialView:
 
   useEffect(() => {
     setPin(sessionStorage.getItem(PIN_KEY) ?? "");
+    setAdminPin(sessionStorage.getItem(ADMIN_KEY) ?? "");
   }, []);
+
+  const saveAdminPin = (p: string) => {
+    if (p) sessionStorage.setItem(ADMIN_KEY, p);
+    else sessionStorage.removeItem(ADMIN_KEY);
+    setAdminPin(p);
+  };
 
   const load = useCallback(async () => {
     const my = ++seq.current;
@@ -80,52 +89,58 @@ export default function Dashboard({ initialView, initialFamily }: { initialView:
     setPin(pinInput);
   };
 
+  const status = error ? "bg-red-500" : loading ? "bg-amber-400" : "bg-emerald-400";
+
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-20 border-b border-ink-700 bg-ink-950 text-white">
-        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <header className="sticky top-0 z-20 border-b border-brass/30 bg-ink-950 text-white shadow-[0_1px_0_rgba(0,0,0,0.4)]">
+        <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand text-lg font-bold">A</div>
+            <div className="flex h-9 w-9 items-center justify-center rounded-md border border-brass/60 bg-ink-800 font-display text-lg font-semibold text-brass" aria-hidden>
+              A
+            </div>
             <div>
-              <div className="text-sm font-semibold leading-tight">Anchorline AI</div>
-              <div className="text-[11px] leading-tight text-slate-400">Anchorline Capital · paper-trading pilot</div>
+              <div className="font-display text-[15px] font-semibold leading-tight tracking-wide">Anchorline Capital</div>
+              <div className="text-[10.5px] uppercase leading-tight tracking-[0.16em] text-slate-400">AI pilot · paper trading</div>
             </div>
           </div>
-          {data?.sandbox.active && (
-            <span
-              className="rounded-full border border-amber-400/60 bg-amber-400/15 px-3 py-1 text-[11px] font-bold tracking-wide text-amber-300"
-              title={`Simulated Alpaca, Gemini, email and a local JSON store (data/local-state.json). ${data.sandbox.missing.length ? `Missing: ${data.sandbox.missing.join(", ")}` : "Forced by FORCE_SANDBOX"}`}
-            >
-              SANDBOX MODE (Awaiting API Keys)
+
+          <div className="order-3 flex w-full items-center justify-between gap-3 text-[11px] text-slate-400 sm:order-2 sm:w-auto sm:justify-end">
+            {data?.sandbox.active && (
+              <span
+                className="rounded-full border border-amber-400/60 bg-amber-400/15 px-2.5 py-0.5 text-[10.5px] font-bold tracking-wide text-amber-300"
+                title={`Simulated Alpaca, Gemini, email and a local JSON store (data/local-state.json). ${data.sandbox.missing.length ? `Missing: ${data.sandbox.missing.join(", ")}` : "Forced by FORCE_SANDBOX"}`}
+              >
+                SANDBOX MODE (Awaiting API Keys)
+              </span>
+            )}
+            <span className="flex items-center gap-1.5">
+              <span className={`h-2 w-2 rounded-full ${status}`} aria-hidden />
+              <span className="tabular-nums">{data ? `Updated ${istDateTime(data.asOf)}` : loading ? "Loading…" : "—"}</span>
             </span>
-          )}
-          <nav aria-label="Role switcher" className="flex gap-1 rounded-xl bg-ink-800 p-1">
+            <button onClick={load} className="rounded-md border border-white/15 px-2 py-1 text-slate-200 transition hover:bg-white/10">Refresh</button>
+          </div>
+
+          <nav aria-label="Role switcher" className="order-2 grid w-full grid-cols-3 gap-1 rounded-lg bg-ink-800 p-1 sm:order-3 sm:flex sm:w-auto">
             {VIEWS.map((v) => (
               <button
                 key={v.id}
                 onClick={() => go(v.id)}
-                aria-current={view === v.id}
-                className={`rounded-lg px-3 py-1.5 text-left transition ${view === v.id ? "bg-white text-ink-950 shadow" : "text-slate-300 hover:bg-ink-700"}`}
+                aria-current={view === v.id ? "page" : undefined}
+                className={`rounded-md px-3 py-1.5 text-left transition ${view === v.id ? "bg-paper text-ink-950 shadow" : "text-slate-300 hover:bg-white/10"}`}
               >
-                <div className="text-sm font-semibold leading-tight">{v.label}</div>
+                <div className="text-[13px] font-semibold leading-tight">{v.label}</div>
                 <div className={`text-[10px] leading-tight ${view === v.id ? "text-slate-500" : "text-slate-400"}`}>{v.role}</div>
               </button>
             ))}
           </nav>
-          <div className="flex items-center gap-3 text-xs text-slate-400">
-            <span className="flex items-center gap-1.5">
-              <span className={`h-2 w-2 rounded-full ${error ? "bg-red-400" : loading ? "bg-amber-400" : "bg-emerald-400"}`} />
-              {data ? `Updated ${istDateTime(data.asOf)}` : loading ? "Loading…" : "—"}
-            </span>
-            <button onClick={load} className="rounded-md border border-ink-700 px-2 py-1 text-slate-200 hover:bg-ink-800">Refresh</button>
-          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-[1320px] px-4 py-5 sm:px-6 sm:py-7">
         {locked && (
-          <form onSubmit={unlock} className="mx-auto mt-16 max-w-sm rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-            <h2 className="text-lg font-semibold text-slate-900">PIN required</h2>
+          <form onSubmit={unlock} className="mx-auto mt-16 max-w-sm rounded-xl border border-slate-200 bg-paper p-6 text-center shadow-card">
+            <h2 className="font-display text-lg font-semibold text-slate-900">PIN required</h2>
             <p className="mt-1 text-sm text-slate-500">This view is protected. Enter the PIN you were given.</p>
             <input
               type="password"
@@ -133,7 +148,7 @@ export default function Dashboard({ initialView, initialFamily }: { initialView:
               inputMode="numeric"
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}
-              className="mt-4 w-full rounded-lg border border-slate-300 px-3 py-2 text-center tracking-widest"
+              className="mt-4 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-center tracking-widest"
               aria-label="PIN"
             />
             {pin && <p className="mt-2 text-xs text-loss">That PIN did not work.</p>}
@@ -158,14 +173,16 @@ export default function Dashboard({ initialView, initialFamily }: { initialView:
 
         {data && data.view === view && (
           <>
-            {view === "karthik" && data.karthik && <KarthikView data={data} pin={pin} onRefresh={load} />}
+            {view === "karthik" && data.karthik && (
+              <KarthikView data={data} adminPin={adminPin} onAdminPin={saveAdminPin} onRefresh={load} />
+            )}
             {view === "family" && data.family && <FamilyView data={data} onFamily={(id) => go("family", id)} />}
             {view === "anand" && data.anand && <AnandView data={data} />}
           </>
         )}
       </main>
 
-      <footer className="mx-auto max-w-[1400px] px-6 pb-8 text-center text-[11px] text-slate-400">
+      <footer className="mx-auto max-w-[1320px] px-6 pb-8 text-center text-[11px] text-slate-500">
         Paper trading only — no real money. Times shown in IST. Auto-refreshes every 30 seconds.
       </footer>
     </div>

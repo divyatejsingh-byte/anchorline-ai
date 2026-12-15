@@ -3,6 +3,7 @@ import { toInr } from "./costs";
 import { initialCapital, usdInr } from "./env";
 import { formatRuleValue, loadPolicyRows, resolvePolicy, RULE_KEYS, RULE_LABELS, RuleKey } from "./policy";
 import { getPortfolioState } from "./portfolio";
+import { adminPinRequired } from "./auth";
 import { SandboxInfo, sandboxInfo } from "./sandbox/mode";
 import { db, must } from "./supabase";
 import { loadTrust } from "./trust";
@@ -98,6 +99,8 @@ export interface DashboardData {
   dataError?: string;
   initialCapital: number;
   sandbox: SandboxInfo;
+  /** True in live mode: manual action buttons need the admin PIN (views themselves stay open). */
+  adminPinRequired: boolean;
   account: {
     equity: number; cash: number; buyingPower: number; dailyPnl: number;
     totalReturnPct: number; totalReturnUsd: number; realizedPnl: number; unrealizedPnl: number;
@@ -198,6 +201,7 @@ export async function buildDashboard(view: View, familyId = 1): Promise<Dashboar
     dataError: port.error,
     initialCapital: initial,
     sandbox: sandboxInfo(),
+    adminPinRequired: adminPinRequired(),
     account: {
       equity: port.equity, cash: port.cash, buyingPower: port.buyingPower, dailyPnl: port.dailyPnl,
       totalReturnPct: port.totalReturnPct, totalReturnUsd: port.totalReturnUsd, realizedPnl: realized, unrealizedPnl: unrealized,

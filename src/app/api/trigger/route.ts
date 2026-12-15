@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { viewAllowed } from "@/lib/auth";
+import { adminDeniedResponse, checkAdmin } from "@/lib/auth";
 import { runDailyReport } from "@/jobs/dailyReport";
 import { runEmailSync } from "@/jobs/emailSync";
 import { runMonitor } from "@/jobs/monitor";
@@ -14,15 +14,16 @@ const COOLDOWN_MS = 30_000;
 
 /**
  * Manual triggers for the Karthik view ("Run Cycle Now", "Send Test Report", …).
- * Requires the Karthik/master PIN when one is configured; always rate-limited per action.
+ * Requires the admin PIN (KARTHIK_ADMIN_PIN) — refused outright in live mode if none is configured; rate-limited per action.
  * Manual runs bypass the scheduler de-duplication window but NOT the risk gate.
  */
 export async function POST(req: Request) {
-  if (!viewAllowed("karthik", req.headers.get("x-dashboard-pin"))) {
-    return NextResponse.json({ ok: false, summary: "PIN required" }, { status: 401 });
-  }
+  const gate = checkAdmin(req);
+  if (gate !== "ok") return adminDeniedResponse(gate);
   const body = (await req.json().catch(() => ({}))) as { action?: string };
   const action = body.action ?? "";
+  // PIN check only (used by the dashboard's "Unlock controls" box) — no job runs, no cooldown.
+  if (action === "verify") return NextResponse.json({ ok: true, summary: "Controls unlocked." });
   const last = lastRun.get(action) ?? 0;
   if (Date.now() - last < COOLDOWN_MS) {
     return NextResponse.json({ ok: false, summary: "Please wait 30 seconds between manual runs." }, { status: 429 });

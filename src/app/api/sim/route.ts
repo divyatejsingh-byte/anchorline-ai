@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { runEmailSync } from "@/jobs/emailSync";
 import { runMonitor } from "@/jobs/monitor";
 import { runTradeCycle } from "@/jobs/tradeCycle";
-import { viewAllowed } from "@/lib/auth";
+import { adminDeniedResponse, checkAdmin } from "@/lib/auth";
 import { policySenders } from "@/lib/env";
 import { isSandbox } from "@/lib/sandbox/mode";
 import { getState, resetState, saveState } from "@/lib/sandbox/store";
@@ -27,9 +27,8 @@ export async function POST(req: Request) {
   if (!isSandbox()) {
     return NextResponse.json({ ok: false, summary: "Simulation is disabled: real API keys are configured." }, { status: 403 });
   }
-  if (!viewAllowed("karthik", req.headers.get("x-dashboard-pin"))) {
-    return NextResponse.json({ ok: false, summary: "PIN required" }, { status: 401 });
-  }
+  const gate = checkAdmin(req);
+  if (gate !== "ok") return adminDeniedResponse(gate);
   const body = (await req.json().catch(() => ({}))) as Body;
   const action = body.action ?? "";
   if (Date.now() - (lastRun.get(action) ?? 0) < 1500) {

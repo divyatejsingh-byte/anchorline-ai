@@ -38,3 +38,51 @@ export function viewAllowed(view: View, pin: string | null): boolean {
 export function pinRequired(view: View): boolean {
   return !!(opt("DASHBOARD_PIN_MASTER") || opt(`DASHBOARD_PIN_${view.toUpperCase()}`));
 }
+
+/**
+ * Admin PIN for the manual action buttons (Run Cycle, Run Monitor, Poll Email, Send Test Report).
+ * Viewing stays open for evaluators; only actions are gated. Sent in the `x-admin-pin` header (never a URL).
+ * Fails closed: with no admin PIN configured, actions are refused in live mode (allowed only in the sandbox).
+ */
+function adminSecrets(): string[] {
+  return [opt("KARTHIK_ADMIN_PIN"), opt("DASHBOARD_PIN_MASTER")].filter((s): s is string => !!s);
+}
+
+export function adminPinRequired(): boolean {
+  return !isSandbox();
+}
+
+const failures = new Map<string, { n: number; first: number }>();
+const WINDOW_MS = 10 * 60_000;
+const MAX_FAILS = 6;
+
+function clientKey(req: Request): string {
+  return (req.headers.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
+}
+
+export type AdminCheck = "ok" | "denied" | "throttled";
+
+/** Verifies the admin PIN with a small per-IP lockout (best effort on serverless) against PIN guessing. */
+export function checkAdmin(req: Request): AdminCheck {
+  if (isSandbox()) return "ok"; // sandbox touches nothing real, so no PIN is needed (the panel has no PIN box)
+  const secrets = adminSecrets();
+  if (secrets.length === 0) return "denied"; // live mode fails closed: no admin PIN configured → no manual actions
+  const key = clientKey(req);
+  const rec = failures.get(key);
+  if (rec && Date.now() - rec.first > WINDOW_MS) failures.delete(key);
+  const cur = failures.get(key);
+  if (cur && cur.n >= MAX_FAILS) return "throttled";
+  const pin = req.headers.get("x-admin-pin") ?? "";
+  if (pin && secrets.some((s) => safeEqual(pin, s))) {
+    failures.delete(key);
+    return "ok";
+  }
+  failures.set(key, { n: (cur?.n ?? 0) + 1, first: cur?.first ?? Date.now() });
+  return "denied";
+}
+
+export function adminDeniedResponse(c: AdminCheck): NextResponse {
+  return c === "throttled"
+    ? NextResponse.json({ ok: false, summary: "Too many wrong PINs. Try again in 10 minutes." }, { status: 429 })
+    : NextResponse.json({ ok: false, summary: "Admin PIN required." }, { status: 401 });
+}

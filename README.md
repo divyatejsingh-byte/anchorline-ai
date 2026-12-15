@@ -127,7 +127,9 @@ Then open the dashboard and use **Karthik → Manual controls** (*Run Cycle Now*
 * **Mr. Anand** — equity vs. $100k chart, return, win rate, best/worst catalysts, and computed guardrail status (max position at entry ≤ 10 %, no cash overdraft, 3-day exits honoured).
 
 **Access:** by default all views are open (demo mode so reviewers can switch freely). To lock them set `DASHBOARD_PIN_KARTHIK`, `DASHBOARD_PIN_ANAND`, `DASHBOARD_PIN_FAMILY` and/or `DASHBOARD_PIN_MASTER`;
-the PIN is sent in a request header, never in the URL. **Set at least `DASHBOARD_PIN_KARTHIK` before sharing the URL widely** — the manual-trigger buttons can place paper trades and send email.
+the PIN is sent in a request header, never in the URL.
+
+**Admin PIN (manual actions):** the three persona views are open to view, but the manual buttons (Run Cycle Now, Run Monitor, Poll Email, Send Test Report) can place paper trades and send email, so in live mode they require `KARTHIK_ADMIN_PIN` (sent in the `x-admin-pin` header, wrong guesses are rate-limited per IP). If it is not set, live mode refuses manual actions entirely. Sandbox mode needs no PIN. Cron endpoints are separate and only accept `CRON_SECRET`.
 
 ---
 

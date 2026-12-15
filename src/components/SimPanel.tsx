@@ -32,7 +32,7 @@ export default function SimPanel({ pin, onDone, missing }: { pin: string; onDone
     try {
       const res = await fetch("/api/sim", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(pin ? { "x-dashboard-pin": pin } : {}) },
+        headers: { "Content-Type": "application/json", ...(pin ? { "x-admin-pin": pin } : {}) },
         body: JSON.stringify({ action, email }),
       });
       const j = (await res.json()) as { ok: boolean; summary: string };
