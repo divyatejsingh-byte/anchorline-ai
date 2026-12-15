@@ -4,6 +4,7 @@ import { initialCapital, policySenders, targetEmail, usdInr } from "./env";
 import { formatRuleValue, loadPolicyRows, resolvePolicy, RULE_KEYS, RULE_LABELS, RuleKey } from "./policy";
 import { getPortfolioState } from "./portfolio";
 import { adminPinRequired } from "./auth";
+import { MODELS } from "./gemini";
 import { SandboxInfo, sandboxInfo } from "./sandbox/mode";
 import { db, must } from "./supabase";
 import { loadTrust } from "./trust";
@@ -125,7 +126,7 @@ export interface KarthikData {
   policy: { key: string; label: string; value: string; override: boolean; expiresAt: string | null; description: string | null }[];
   overrideCount: number;
   /** Where the daily report goes and the single authorised policy sender (shown so operators can confirm the live config). */
-  mail: { reportTo: string; policySenderCount: number };
+  mail: { reportTo: string; policySenderCount: number; models: { trade: string; fast: string } };
   runs: { id: string; type: string; status: string; summary: string | null; costUsd: number; at: string }[];
   decisions: { id: string; at: string; action: string; symbol: string | null; conviction: number | null; rationale: string | null; gatePassed: boolean | null; gateReason: string | null }[];
   costs: {
@@ -288,7 +289,7 @@ async function karthikData(trades: TradeView[], policyRows: Awaited<ReturnType<t
     })),
     policy: policyList,
     overrideCount: policy.overrides.length,
-    mail: { reportTo: targetEmail(), policySenderCount: policySenders().length },
+    mail: { reportTo: targetEmail(), policySenderCount: policySenders().length, models: { trade: MODELS.trade(), fast: MODELS.fast() } },
     runs: runs.map((r) => ({ id: r.id, type: r.run_type, status: r.status, summary: r.summary, costUsd: num(r.estimated_cost_usd), at: r.created_at })),
     decisions: decisions.map((d) => ({
       id: d.id, at: d.created_at, action: d.action, symbol: d.symbol, conviction: d.conviction_score === null ? null : num(d.conviction_score),

@@ -422,7 +422,7 @@ export default function KarthikView({
           )}
         </Card>
 
-        <Card title="System operating cost" subtitle={`LLM usage priced at Gemini list rates · ₹${k.costs.rate}/USD. Alpaca paper, Supabase and Vercel free tiers cost $0.`}>
+        <Card title="System operating cost" subtitle={`Models in use: ${k.mail.models.trade} (trade) · ${k.mail.models.fast} (fast). LLM usage priced at Gemini list rates · ₹${k.costs.rate}/USD. Alpaca paper, Supabase and Vercel free tiers cost $0.`}>
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             <Kpi label="Cumulative" value={usd(k.costs.totalUsd, 4)} sub={inr(k.costs.totalInr)} />
             <Kpi label="Today (IST)" value={usd(k.costs.daily[0]?.usd ?? 0, 4)} sub={inr(k.costs.daily[0]?.inr ?? 0)} />
