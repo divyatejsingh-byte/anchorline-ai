@@ -1,14 +1,24 @@
-import Dashboard from "@/components/Dashboard";
+import { redirect } from "next/navigation";
+import Landing from "@/components/Landing";
 
 export const dynamic = "force-dynamic";
 
 type SP = Promise<{ [key: string]: string | string[] | undefined }>;
+const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-export default async function Page({ searchParams }: { searchParams: SP }) {
+/**
+ * `/` is the public landing page. Older evaluator links such as `/?view=karthik`, `/?role=family` or `/?family=3`
+ * keep working: they are forwarded to the dashboard with the same role and family.
+ */
+export default async function Home({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
-  const rawView = String(Array.isArray(sp.view) ? sp.view[0] : sp.view ?? "karthik").toLowerCase();
-  const view = (["karthik", "family", "anand"].includes(rawView) ? rawView : "karthik") as "karthik" | "family" | "anand";
-  const fam = Number(Array.isArray(sp.family) ? sp.family[0] : sp.family ?? 1);
-  const family = Number.isFinite(fam) ? Math.min(14, Math.max(1, Math.floor(fam))) : 1;
-  return <Dashboard initialView={view} initialFamily={family} />;
+  const role = first(sp.role) ?? first(sp.view);
+  const family = first(sp.family);
+  if (role || family) {
+    const qs = new URLSearchParams();
+    if (role) qs.set("role", role.toLowerCase());
+    if (family) qs.set("family", family);
+    redirect(`/dashboard?${qs.toString()}`);
+  }
+  return <Landing />;
 }

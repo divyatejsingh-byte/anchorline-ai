@@ -5,6 +5,8 @@ import type { DashboardData } from "@/lib/dashboard";
 import AnandView from "./AnandView";
 import FamilyView from "./FamilyView";
 import KarthikView from "./KarthikView";
+import OperatorDrawer from "./OperatorDrawer";
+import Link from "next/link";
 import { istDateTime } from "./format";
 
 type ViewId = "karthik" | "family" | "anand";
@@ -28,6 +30,7 @@ export default function Dashboard({ initialView, initialFamily }: { initialView:
   const [error, setError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [drawer, setDrawer] = useState(false);
   const seq = useRef(0);
 
   useEffect(() => {
@@ -78,7 +81,7 @@ export default function Dashboard({ initialView, initialFamily }: { initialView:
   const go = (v: ViewId, fam = family) => {
     setView(v);
     setFamily(fam);
-    const qs = new URLSearchParams({ view: v });
+    const qs = new URLSearchParams({ role: v });
     if (v === "family") qs.set("family", String(fam));
     window.history.replaceState(null, "", `?${qs}`);
   };
@@ -89,54 +92,59 @@ export default function Dashboard({ initialView, initialFamily }: { initialView:
     setPin(pinInput);
   };
 
-  const status = error ? "bg-red-500" : loading ? "bg-amber-400" : "bg-emerald-400";
+  const status = error ? "bg-terminal-down" : loading ? "bg-gold" : "bg-terminal-up";
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-20 border-b border-brass/30 bg-ink-950 text-white shadow-[0_1px_0_rgba(0,0,0,0.4)]">
-        <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-md border border-brass/60 bg-ink-800 font-display text-lg font-semibold text-brass" aria-hidden>
-              A
-            </div>
-            <div>
-              <div className="font-display text-[15px] font-semibold leading-tight tracking-wide">Anchorline Capital</div>
-              <div className="text-[10.5px] uppercase leading-tight tracking-[0.16em] text-slate-400">AI pilot · paper trading</div>
-            </div>
-          </div>
-
-          <div className="order-3 flex w-full items-center justify-between gap-3 text-[11px] text-slate-400 sm:order-2 sm:w-auto sm:justify-end">
-            {data?.sandbox.active && (
-              <span
-                className="rounded-full border border-amber-400/60 bg-amber-400/15 px-2.5 py-0.5 text-[10.5px] font-bold tracking-wide text-amber-300"
-                title={`Simulated Alpaca, Gemini, email and a local JSON store (data/local-state.json). ${data.sandbox.missing.length ? `Missing: ${data.sandbox.missing.join(", ")}` : "Forced by FORCE_SANDBOX"}`}
-              >
-                SANDBOX MODE (Awaiting API Keys)
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-ink-950 text-white shadow-[0_1px_0_rgba(0,0,0,0.4)]">
+        <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-4 py-2.5 sm:px-6">
+          <Link href="/" className="flex items-center gap-3" aria-label="Anchorline Capital home">
+            <span className="flex h-9 w-9 items-center justify-center rounded-md border border-gold/60 bg-ink-800 font-display text-lg font-semibold text-gold" aria-hidden>A</span>
+            <span>
+              <span className="block font-display text-[14px] font-semibold uppercase leading-tight tracking-[0.2em]">Anchorline Capital</span>
+              <span className="num mt-0.5 flex items-center gap-1.5 text-[10px] font-medium uppercase leading-tight tracking-[0.14em] text-slate-300">
+                <span className="relative flex h-1.5 w-1.5" aria-hidden>
+                  <span className={`absolute inline-flex h-full w-full rounded-full ${status} animate-livepulse`} />
+                  <span className={`relative inline-flex h-1.5 w-1.5 rounded-full ${status}`} />
+                </span>
+                Live paper · NYSE
               </span>
-            )}
-            <span className="flex items-center gap-1.5">
-              <span className={`h-2 w-2 rounded-full ${status}`} aria-hidden />
-              <span className="tabular-nums">{data ? `Updated ${istDateTime(data.asOf)}` : loading ? "Loading…" : "—"}</span>
             </span>
-            <button onClick={load} className="rounded-md border border-white/15 px-2 py-1 text-slate-200 transition hover:bg-white/10">Refresh</button>
-          </div>
+          </Link>
 
-          <nav aria-label="Role switcher" className="order-2 grid w-full grid-cols-3 gap-1 rounded-lg bg-ink-800 p-1 sm:order-3 sm:flex sm:w-auto">
+          <nav aria-label="Role switcher" className="order-3 grid w-full grid-cols-3 gap-1 rounded-full border border-white/10 bg-white/[0.05] p-1 md:order-2 md:flex md:w-auto">
             {VIEWS.map((v) => (
               <button
                 key={v.id}
                 onClick={() => go(v.id)}
                 aria-current={view === v.id ? "page" : undefined}
-                className={`rounded-md px-3 py-1.5 text-left transition ${view === v.id ? "bg-paper text-ink-950 shadow" : "text-slate-300 hover:bg-white/10"}`}
+                className={`rounded-full px-3 py-1.5 text-center transition md:px-4 ${view === v.id ? "bg-gold text-ink-950 shadow" : "text-slate-300 hover:bg-white/10"}`}
               >
-                <div className="text-[13px] font-semibold leading-tight">{v.label}</div>
-                <div className={`text-[10px] leading-tight ${view === v.id ? "text-slate-500" : "text-slate-400"}`}>{v.role}</div>
+                <span className="block text-[13px] font-semibold leading-tight">{v.label}</span>
+                <span className={`block text-[10px] leading-tight ${view === v.id ? "text-ink-800" : "text-slate-400"}`}>{v.role}</span>
               </button>
             ))}
           </nav>
+
+          <div className="order-2 flex items-center gap-2 text-[11px] text-slate-300 md:order-3">
+            {data?.sandbox.active && (
+              <span
+                className="hidden rounded-full border border-gold/60 bg-gold/15 px-2.5 py-0.5 text-[10.5px] font-bold tracking-wide text-gold sm:inline"
+                title={`Simulated Alpaca, Gemini, email and a local JSON store (data/local-state.json). ${data.sandbox.missing.length ? `Missing: ${data.sandbox.missing.join(", ")}` : "Forced by FORCE_SANDBOX"}`}
+              >
+                SANDBOX MODE
+              </span>
+            )}
+            <span className="num hidden lg:inline">{data ? `Updated ${istDateTime(data.asOf)}` : loading ? "Loading…" : "—"}</span>
+            <button onClick={load} className="rounded-md border border-white/15 px-2.5 py-1.5 text-slate-100 transition hover:bg-white/10">Refresh</button>
+            <button onClick={() => setDrawer(true)} className="inline-flex items-center gap-1.5 rounded-md border border-gold/50 bg-gold/10 px-2.5 py-1.5 font-medium text-gold transition hover:bg-gold/20">
+              <span aria-hidden>🔒</span> Operator Controls
+            </button>
+          </div>
         </div>
       </header>
 
+      <OperatorDrawer open={drawer} onClose={() => setDrawer(false)} adminRequired={data?.adminPinRequired ?? true} adminPin={adminPin} onAdminPin={saveAdminPin} onRefresh={load} />
       <main className="mx-auto max-w-[1320px] px-4 py-5 sm:px-6 sm:py-7">
         {locked && (
           <form onSubmit={unlock} className="mx-auto mt-16 max-w-sm rounded-xl border border-slate-200 bg-paper p-6 text-center shadow-card">

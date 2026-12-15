@@ -2,11 +2,10 @@
 
 import { useMemo, useState } from "react";
 import type { DashboardData, TradeView } from "@/lib/dashboard";
-import { DayPips, Sparkline, WeightBar } from "./charts";
-import { EquityChart } from "./charts";
+import { BufferGauge, EquityChart, ExitBar, MiniLine, SegmentBar, Sparkline, WeightBar } from "./charts";
 import { inr, istDateTime, pct, signedPct, signedUsd, timeAgo, toneClass, usd } from "./format";
 import SimPanel from "./SimPanel";
-import { Badge, Card, CountdownBadge, Empty, Kpi, SourceLink, TrustBadge, useNow } from "./ui";
+import { Badge, Card, CountdownBadge, DomainBadge, Empty, Kpi, SourceLink, TrustBadge, useNow } from "./ui";
 
 type Filter = "all" | "open" | "closed" | "rejected";
 
@@ -14,7 +13,7 @@ const STATUS_TONE = { open: "info", closed: "ok", rejected: "danger" } as const;
 
 function Stat({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 bg-paper px-3 py-2">
       <dt className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500">{label}</dt>
       <dd className="mt-0.5 text-[13px] font-medium tabular-nums text-slate-900">{children}</dd>
     </div>
@@ -22,86 +21,96 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
 }
 
 /**
- * One trade = one card. Mobile: single column (numbers, exit clock + trust, source link, rationale).
- * Desktop: numbers on the left, news source + AI rationale on the right. Nothing is hidden behind a horizontal scroll.
+ * One trade = one card. Left: ticker, P&L pill, prices and the Day 1 → 2 → 3 exit bar. Right: news source, trust weight,
+ * the AI thesis as a quote and a collapsible risk-gate checklist. Single column on mobile, nothing hidden behind horizontal scroll.
  */
 function TradeCard({ t, now, trustWeight }: { t: TradeView; now: number; trustWeight: number | null }) {
   const [open, setOpen] = useState(false);
   const pnl = t.status === "closed" ? t.realizedPnl : t.unrealizedPnl;
   const checks = Object.entries(t.checks ?? {});
+  const passedCount = checks.filter(([, c]) => c.passed).length;
   const failed = checks.filter(([, c]) => !c.passed);
+  const allPassed = checks.length > 0 && failed.length === 0;
   const rationale = t.thesis || t.exitReason || "—";
+  const pillTone = pnl === null || pnl === 0 ? "bg-slate-100 text-slate-700" : pnl > 0 ? "bg-emerald-50 text-gain ring-1 ring-inset ring-emerald-200" : "bg-red-50 text-loss ring-1 ring-inset ring-red-200";
 
   return (
-    <article className="border-t border-slate-200/80 px-4 py-4 first:border-t-0 sm:px-5">
-      <div className="lg:grid lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)] lg:gap-8">
-        {/* ── Left: identity, money, exit clock ─────────────────────────────── */}
+    <article className="border-t border-slate-200 px-4 py-5 first:border-t-0 sm:px-5">
+      <div className="lg:grid lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:gap-8">
+        {/* Left: identity, money, exit clock */}
         <div className="min-w-0">
           <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <h3 className="font-display text-xl font-semibold leading-none tracking-tight text-slate-900">{t.symbol}</h3>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+              <h3 className="num rounded-lg bg-ink-900 px-2.5 py-1 text-lg font-semibold leading-none tracking-wide text-gold">{t.symbol}</h3>
               <Badge tone={STATUS_TONE[t.status]} dot>{t.status}</Badge>
               {t.sector && <span className="text-[11px] text-slate-500">{t.sector}</span>}
             </div>
-            <div className="shrink-0 text-right">
-              <div className={`text-lg font-semibold leading-none tabular-nums ${toneClass(pnl)}`}>{pnl !== null ? signedUsd(pnl) : "—"}</div>
-              {t.returnPct !== null && (
-                <div className={`mt-1 text-xs font-medium tabular-nums ${toneClass(t.returnPct)}`}>
-                  {t.returnPct > 0 ? "▲" : t.returnPct < 0 ? "▼" : "•"} {signedPct(t.returnPct)}
-                </div>
-              )}
+            <div className={`num shrink-0 rounded-full px-3 py-1 text-right text-sm font-semibold ${pillTone}`}>
+              {pnl !== null ? signedUsd(pnl) : "—"}
+              {t.returnPct !== null && <span className="ml-1.5 text-xs font-medium opacity-90">{signedPct(t.returnPct)}</span>}
             </div>
           </div>
 
-          <dl className="mt-3 grid grid-cols-3 gap-3">
+          <dl className="mt-3.5 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-slate-200 bg-slate-200">
             <Stat label="Entry">{t.entryPrice !== null ? usd(t.entryPrice) : <span className="text-slate-400">{t.status === "rejected" ? "—" : "pending"}</span>}</Stat>
-            <Stat label={t.status === "closed" ? "Exit" : "Last"}>
-              {t.status === "closed" ? usd(t.exitPrice) : t.currentPrice !== null ? usd(t.currentPrice) : "—"}
-            </Stat>
+            <Stat label={t.status === "closed" ? "Exit" : "Last"}>{t.status === "closed" ? usd(t.exitPrice) : t.currentPrice !== null ? usd(t.currentPrice) : "—"}</Stat>
             <Stat label="Size">{t.entryValue !== null ? usd(t.entryValue, 0) : t.qty > 0 ? `${t.qty} sh` : "—"}</Stat>
           </dl>
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          <div className="mt-4">
             {t.status === "open" && (
               <>
-                <CountdownBadge target={t.mustExitBy} now={now} />
-                <DayPips daysLeft={t.tradingDaysLeft} />
+                <ExitBar daysLeft={t.tradingDaysLeft} />
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <CountdownBadge target={t.mustExitBy} now={now} />
+                  <span className="num text-[11px] text-slate-500">exit by {istDateTime(t.mustExitBy)}</span>
+                </div>
               </>
             )}
-            {t.status === "closed" && <Badge tone="neutral">sold {istDateTime(t.closedAt)}</Badge>}
+            {t.status === "closed" && (
+              <>
+                <ExitBar daysLeft={null} closed />
+                <div className="num mt-2 text-[11px] text-slate-500">sold {istDateTime(t.closedAt)}</div>
+              </>
+            )}
             {t.status === "rejected" && <Badge tone="danger">blocked by risk gate</Badge>}
-            <TrustBadge weight={trustWeight} source={t.source} />
-            {t.confidence !== null && <Badge tone="neutral" title="Model conviction">conviction <span className="tabular-nums font-semibold">{Math.round(t.confidence * 100)}%</span></Badge>}
           </div>
-          {t.status === "open" && <div className="mt-1.5 text-[11px] tabular-nums text-slate-500">Mandatory exit by {istDateTime(t.mustExitBy)}</div>}
         </div>
 
-        {/* ── Right: source + rationale ─────────────────────────────────────── */}
-        <div className="mt-3.5 min-w-0 lg:mt-0">
-          <div className="text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500">News source</div>
-          <div className="mt-0.5 text-sm leading-snug">
-            <span className="font-medium text-slate-800">{t.source || "—"}</span>
-            {t.headline && (
-              <>
-                <span className="text-slate-400"> · </span>
-                <SourceLink url={t.url}>{t.headline}</SourceLink>
-              </>
+        {/* Right: source, thesis, risk checks */}
+        <div className="mt-4 min-w-0 lg:mt-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <DomainBadge url={t.url} name={t.source} />
+            <TrustBadge weight={trustWeight} source={t.source} />
+            {t.confidence !== null && (
+              <Badge tone="brass" title="Model conviction">conviction <span className="tabular-nums font-semibold">{Math.round(t.confidence * 100)}%</span></Badge>
             )}
           </div>
+          {t.headline && (
+            <div className="mt-2 text-sm font-medium leading-snug text-slate-900">
+              <SourceLink url={t.url}>{t.headline}</SourceLink>
+            </div>
+          )}
 
-          <div className="mt-3 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500">AI rationale</div>
-          <p className={`mt-0.5 whitespace-pre-line text-[13px] leading-relaxed text-slate-700 ${open ? "" : "line-clamp-4"}`}>{rationale}</p>
+          <blockquote className="mt-3 rounded-r-lg border-l-[3px] border-brass bg-slate-50 px-3.5 py-2.5">
+            <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-brass-deep">AI investment thesis</div>
+            <p className={`mt-1 whitespace-pre-line font-display text-[14.5px] leading-relaxed text-slate-800 ${open ? "" : "line-clamp-4"}`}>{rationale}</p>
+          </blockquote>
 
           {failed.length > 0 && t.status === "rejected" && (
-            <p className="mt-1.5 text-xs text-loss">Blocked: {failed.map(([n, c]) => `${n.replace(/_/g, " ")} — ${c.detail}`).join("; ")}</p>
+            <p className="mt-2 text-xs text-loss">Blocked: {failed.map(([n, c]) => `${n.replace(/_/g, " ")} — ${c.detail}`).join("; ")}</p>
           )}
 
           <button
             onClick={() => setOpen((o) => !o)}
             aria-expanded={open}
-            className="mt-2 text-xs font-medium text-brand underline decoration-brand/30 underline-offset-2 hover:decoration-brand"
+            className={`mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ring-1 ring-inset transition ${
+              checks.length === 0 ? "bg-slate-100 text-slate-600 ring-slate-200" : allPassed ? "bg-emerald-50 text-gain ring-emerald-200 hover:bg-emerald-100" : "bg-red-50 text-loss ring-red-200 hover:bg-red-100"
+            }`}
           >
-            {open ? "Show less" : "Full rationale & risk-gate checks"}
+            <span aria-hidden>{checks.length === 0 ? "•" : allPassed ? "✔" : "✘"}</span>
+            <span className="tabular-nums">{checks.length === 0 ? "No checks recorded" : `${passedCount}/${checks.length} Risk Checks Passed`}</span>
+            <span aria-hidden className={`transition ${open ? "rotate-180" : ""}`}>▾</span>
           </button>
 
           {open && (
@@ -112,7 +121,7 @@ function TradeCard({ t, now, trustWeight }: { t: TradeView; now: number; trustWe
                 {checks.length === 0 && <li className="text-slate-400">No checks recorded.</li>}
                 {checks.map(([name, c]) => (
                   <li key={name} className="flex gap-2">
-                    <span className={c.passed ? "text-gain" : "text-loss"} aria-label={c.passed ? "passed" : "failed"}>{c.passed ? "✔" : "✘"}</span>
+                    <span className={c.passed ? "text-gain-bright" : "text-loss"} aria-label={c.passed ? "passed" : "failed"}>{c.passed ? "✔" : "✘"}</span>
                     <span className="min-w-0 wrap-anywhere"><b className="font-medium capitalize">{name.replace(/_/g, " ")}</b> — <span className="text-slate-500">{c.detail}</span></span>
                   </li>
                 ))}
@@ -124,120 +133,6 @@ function TradeCard({ t, now, trustWeight }: { t: TradeView; now: number; trustWe
     </article>
   );
 }
-
-function ManualControls({
-  adminRequired, adminPin, onAdminPin, onRefresh,
-}: { adminRequired: boolean; adminPin: string; onAdminPin: (p: string) => void; onRefresh: () => void }) {
-  const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [pinInput, setPinInput] = useState("");
-  const unlocked = !adminRequired || !!adminPin;
-
-  const call = async (action: string, pinToUse: string) => {
-    const res = await fetch("/api/trigger", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(pinToUse ? { "x-admin-pin": pinToUse } : {}) },
-      body: JSON.stringify({ action }),
-    });
-    const j = (await res.json().catch(() => ({ ok: false, summary: `HTTP ${res.status}` }))) as { ok: boolean; summary: string };
-    return { status: res.status, ...j };
-  };
-
-  const unlock = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy("verify");
-    setMsg(null);
-    try {
-      const r = await call("verify", pinInput.trim());
-      if (r.ok) {
-        onAdminPin(pinInput.trim());
-        setPinInput("");
-      } else setMsg({ ok: false, text: r.summary });
-    } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : String(err) });
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const trigger = async (action: string, label: string) => {
-    setBusy(action);
-    setMsg(null);
-    try {
-      const r = await call(action, adminPin);
-      if (r.status === 401) onAdminPin(""); // wrong / expired PIN → lock again
-      setMsg({ ok: r.ok, text: `${label}: ${r.summary}` });
-      if (r.ok) onRefresh();
-    } catch (e) {
-      setMsg({ ok: false, text: `${label} failed: ${e instanceof Error ? e.message : e}` });
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const actions: [string, string][] = [
-    ["trade-cycle", "Run Cycle Now"],
-    ["monitor", "Run Monitor"],
-    ["email-sync", "Poll Email"],
-    ["daily-report", "Send Test Report"],
-  ];
-
-  return (
-    <Card
-      title="Manual controls"
-      subtitle="Operator actions — they bypass the scheduler window but never the risk gate. The dashboards themselves are open to view; only these buttons need the admin PIN."
-      right={
-        unlocked ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {actions.map(([action, label]) => (
-              <button
-                key={action}
-                disabled={busy !== null}
-                onClick={() => trigger(action, label)}
-                className="rounded-lg border border-slate-300 bg-paper px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
-              >
-                {busy === action ? "Running…" : label}
-              </button>
-            ))}
-            {adminRequired && (
-              <button onClick={() => onAdminPin("")} className="rounded-lg px-2 py-1.5 text-xs text-slate-500 underline decoration-slate-300 underline-offset-2 hover:text-slate-800">
-                Lock
-              </button>
-            )}
-          </div>
-        ) : (
-          <form onSubmit={unlock} className="flex items-center gap-2">
-            <span aria-hidden className="text-sm">🔒</span>
-            <input
-              type="password"
-              inputMode="numeric"
-              autoComplete="off"
-              value={pinInput}
-              onChange={(e) => setPinInput(e.target.value)}
-              placeholder="Admin PIN"
-              aria-label="Admin PIN"
-              className="w-28 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-center text-sm tracking-widest"
-            />
-            <button disabled={busy !== null || !pinInput.trim()} className="rounded-lg bg-ink-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
-              {busy === "verify" ? "Checking…" : "Unlock controls"}
-            </button>
-          </form>
-        )
-      }
-    >
-      {msg ? (
-        <p className={`text-sm ${msg.ok ? "text-gain" : "text-loss"}`}>{msg.text}</p>
-      ) : (
-        <p className="text-sm text-slate-500">
-          {unlocked
-            ? "Run Cycle Now fetches fresh news, asks Gemini for a thesis, applies the risk gate and places paper orders if a trade qualifies (can take up to a minute)."
-            : "Locked. Enter the admin PIN to enable Run Cycle Now, Run Monitor, Poll Email and Send Test Report."}
-        </p>
-      )}
-    </Card>
-  );
-}
-
 export default function KarthikView({
   data, adminPin, onAdminPin, onRefresh,
 }: { data: DashboardData; adminPin: string; onAdminPin: (p: string) => void; onRefresh: () => void }) {
@@ -254,41 +149,55 @@ export default function KarthikView({
   const trades = k.trades.filter((t) => filter === "all" || t.status === filter);
   const a = data.account;
   const target = data.counts.target;
+  const cashPct = (a.cash / Math.max(1, a.equity)) * 100;
   const countFor = (f: Filter) => (f === "all" ? k.trades.length : k.trades.filter((t) => t.status === f).length);
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-        <Kpi className="col-span-2 sm:col-span-1" label="Total portfolio value" value={usd(a.equity)} sub={<span className={toneClass(a.totalReturnUsd)}>{signedUsd(a.totalReturnUsd)} ({signedPct(a.totalReturnPct)})</span>} />
-        <Kpi label="Available cash" value={usd(a.cash)} sub={`${pct((a.cash / Math.max(1, a.equity)) * 100, 1)} of equity · min 5%`} />
-        <Kpi label="Realized P&L" value={signedUsd(a.realizedPnl)} tone={toneClass(a.realizedPnl)} sub={`${data.counts.closed} closed trade(s)`} />
-        <Kpi label="Unrealized P&L" value={signedUsd(a.unrealizedPnl)} tone={toneClass(a.unrealizedPnl)} sub={`${data.counts.open} open position(s)`} />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi
-          label="Trades executed"
-          value={<>{data.counts.executed} <span className="font-sans text-sm font-normal text-slate-500">/ {target} target</span></>}
-          sub={`${data.counts.closed} round-trips · ${data.counts.rejected} blocked`}
+          label="Total portfolio equity"
+          value={usd(a.equity)}
+          sub={<span className={toneClass(a.totalReturnUsd)}>{signedUsd(a.totalReturnUsd)} ({signedPct(a.totalReturnPct)}) vs {usd(data.initialCapital, 0)}</span>}
+          visual={<MiniLine values={data.equityCurve.slice(-40).map((p) => p.equity)} />}
         />
         <Kpi
-          label="Active policy rules"
-          value={
-            <span className="flex flex-wrap items-center gap-2">
-              {k.policy.length}
-              <Badge tone={k.overrideCount > 0 ? "warn" : "ok"} dot title="Rules changed by email from squad_1">
-                {k.overrideCount > 0 ? `${k.overrideCount} email override${k.overrideCount > 1 ? "s" : ""}` : "all default"}
-              </Badge>
-            </span>
-          }
-          sub="10% / position · 3-day exit · 5% cash"
+          label="Cash reserve"
+          value={usd(a.cash)}
+          sub={`${pct(cashPct, 1)} of equity · buffer ≥ 5%`}
+          foot={<BufferGauge valuePct={cashPct} minPct={5} />}
+        />
+        <Kpi
+          label="Pilot trade pacing"
+          value={<>{data.counts.executed}<span className="text-sm font-normal text-slate-500"> / {target} executed</span></>}
+          sub={`${data.counts.closed} round-trips · ${data.counts.open} open · ${data.counts.rejected} blocked`}
+          foot={<SegmentBar done={data.counts.executed} total={target} />}
+        />
+        <Kpi
+          label="Daily AI operating cost"
+          value={usd(k.costs.daily[0]?.usd ?? 0, 4)}
+          sub={`${inr(k.costs.daily[0]?.inr ?? 0)} today (IST) · ${usd(k.costs.totalUsd, 4)} cumulative`}
         />
       </div>
 
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Kpi label="Realized P&L" value={signedUsd(a.realizedPnl)} tone={toneClass(a.realizedPnl)} sub={`${data.counts.closed} closed`} />
+        <Kpi label="Unrealized P&L" value={signedUsd(a.unrealizedPnl)} tone={toneClass(a.unrealizedPnl)} sub={`${data.counts.open} open`} />
+        <Kpi
+          label="Policy rules"
+          value={k.policy.length}
+          sub={
+            <Badge tone={k.overrideCount > 0 ? "brass" : "ok"} dot title="Rules changed by email from the authorised sender">
+              {k.overrideCount > 0 ? `${k.overrideCount} email override${k.overrideCount > 1 ? "s" : ""}` : "all default"}
+            </Badge>
+          }
+        />
+      </div>
       <Card title="Equity curve" subtitle="Portfolio value against the starting capital; one snapshot every 30 minutes in market hours.">
         <EquityChart points={data.equityCurve} initial={data.initialCapital} />
       </Card>
 
       {data.sandbox.active && <SimPanel pin={adminPin} onDone={onRefresh} missing={data.sandbox.missing} />}
-
-      <ManualControls adminRequired={data.adminPinRequired} adminPin={adminPin} onAdminPin={onAdminPin} onRefresh={onRefresh} />
 
       <Card
         title="Audit ledger"
@@ -320,22 +229,22 @@ export default function KarthikView({
       </Card>
 
       <div className="grid gap-5 sm:gap-6 xl:grid-cols-2">
-        <Card title="Source trust leaderboard" subtitle="Weights move after each closed trade: ±0.15·tanh(return%/2), clamped to 0.20–2.00. Tick = neutral 1.0." flush>
+        <Card title="Source trust leaderboard" subtitle="Weights move after each closed trade: ±0.15·tanh(return%/2), clamped to 0.20x–2.00x. Tick = neutral 1.00x." flush>
           {k.trust.length === 0 ? (
             <div className="p-4"><Empty>Sources appear after the first news ingestion.</Empty></div>
           ) : (
-            <ul className="divide-y divide-slate-200/80">
+            <ul className="divide-y divide-slate-200">
               {k.trust.map((s, i) => (
                 <li key={s.source} className="px-4 py-3 sm:px-5">
                   <div className="flex items-center gap-3">
-                    <span className="w-5 shrink-0 text-xs tabular-nums text-slate-400">{i + 1}</span>
+                    <span className="num w-5 shrink-0 text-xs text-slate-400">{i + 1}</span>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium text-slate-800">{s.source}</div>
+                      <div className="truncate text-sm font-medium text-slate-900">{s.source}</div>
                       <div className="truncate text-[11px] text-slate-500">{s.domain}</div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5">
                       <WeightBar weight={s.weight} />
-                      <span className="w-9 text-right text-sm font-semibold tabular-nums">{s.weight.toFixed(2)}</span>
+                      <span className="w-12 text-right text-sm font-semibold tabular-nums">{s.weight.toFixed(2)}x</span>
                     </div>
                     <div className="hidden sm:block"><Sparkline values={[s.initial, ...s.history.map((h) => h.w)]} /></div>
                   </div>
@@ -350,21 +259,24 @@ export default function KarthikView({
           )}
         </Card>
 
-        <Card title="Active policy rules" subtitle="Defaults, plus anything changed by email (highlighted). Hard limits can be tightened by email but never loosened.">
-          <ul className="divide-y divide-slate-200/80 text-sm">
+        <Card title="Active policy rules" subtitle="Defaults, plus anything changed by email (amber, with expiry). Hard limits can be tightened by email but never loosened.">
+          <ul className="grid gap-2.5 sm:grid-cols-2">
             {k.policy.map((r) => (
-              <li key={r.key} className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 ${r.override ? "-mx-2 rounded-md bg-brass-soft/60 px-2" : ""}`}>
-                <span className="text-slate-700">{r.label}</span>
-                <span className="flex items-center gap-2">
-                  <span className="font-semibold tabular-nums text-slate-900">{r.value}</span>
-                  {r.override ? <Badge tone="brass" title={r.description ?? ""}>EMAIL{r.expiresAt ? ` · until ${istDateTime(r.expiresAt)}` : ""}</Badge> : <span className="text-[11px] text-slate-400">default</span>}
-                </span>
+              <li
+                key={r.key}
+                className={`rounded-lg border px-3 py-2.5 ${r.override ? "border-brass-light bg-brass-soft shadow-[0_0_0_3px_rgba(217,119,6,0.14)]" : "border-slate-200 bg-paper"}`}
+              >
+                <div className="text-[11px] leading-snug text-slate-500">{r.label}</div>
+                <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                  <span className="text-sm font-semibold tabular-nums text-slate-900">{r.value}</span>
+                  {r.override ? <Badge tone="brass" title={r.description ?? ""}>EMAIL OVERRIDE</Badge> : <span className="text-[10.5px] uppercase tracking-wide text-slate-400">default</span>}
+                </div>
+                {r.override && r.expiresAt && <div className="num mt-1 text-[10.5px] text-brass-deep">until {istDateTime(r.expiresAt)}</div>}
               </li>
             ))}
           </ul>
         </Card>
       </div>
-
       <Card
         title="Email & policy control log"
         subtitle="Inbound mail from the authorised sender, parsed rule changes, confirmations and outbound reports. Other senders are logged but can never change policy."

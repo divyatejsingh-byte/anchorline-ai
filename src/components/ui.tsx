@@ -23,17 +23,22 @@ export function Card({
 }
 
 export function Kpi({
-  label, value, sub, tone, className = "",
-}: { label: string; value: ReactNode; sub?: ReactNode; tone?: string; className?: string }) {
+  label, value, sub, tone, className = "", visual, foot,
+}: { label: string; value: ReactNode; sub?: ReactNode; tone?: string; className?: string; visual?: ReactNode; foot?: ReactNode }) {
   return (
-    <div className={`rounded-xl border border-slate-200 bg-paper px-4 py-3 shadow-card ${className}`}>
-      <div className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</div>
-      <div className={`mt-1 font-display text-[1.65rem] font-semibold leading-tight tabular-nums ${tone ?? "text-slate-900"}`}>{value}</div>
-      {sub && <div className="mt-0.5 text-xs tabular-nums text-slate-500">{sub}</div>}
+    <div className={`flex flex-col rounded-xl border border-slate-200 bg-paper px-4 py-3.5 shadow-card ${className}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-slate-500">{label}</div>
+          <div className={`mt-1 text-[1.5rem] font-semibold leading-tight tabular-nums ${tone ?? "text-slate-900"}`}>{value}</div>
+        </div>
+        {visual && <div className="shrink-0 pt-1">{visual}</div>}
+      </div>
+      {sub && <div className="mt-1 text-xs tabular-nums text-slate-500">{sub}</div>}
+      {foot && <div className="mt-3">{foot}</div>}
     </div>
   );
 }
-
 const BADGE: Record<string, string> = {
   ok: "bg-emerald-50 text-emerald-900 ring-emerald-200",
   warn: "bg-amber-50 text-amber-900 ring-amber-200",
@@ -102,13 +107,30 @@ export function SourceLink({ url, children }: { url: string; children: ReactNode
 
 /** Source-trust weight on the 0.20–2.00 scale: ▲ above neutral, ▼ below, ● neutral. */
 export function TrustBadge({ weight, source }: { weight: number | null; source?: string }) {
-  if (weight === null) return <Badge tone="neutral" title={`No trust record yet for ${source ?? "this source"}`}>trust —</Badge>;
+  if (weight === null) return <Badge tone="neutral" title={`No trust record yet for ${source ?? "this source"}`}>Trust —</Badge>;
   const d = weight - 1;
   const tone = d > 0.02 ? "ok" : d < -0.02 ? "danger" : "neutral";
   const glyph = d > 0.02 ? "▲" : d < -0.02 ? "▼" : "●";
   return (
     <Badge tone={tone} title={`Source-trust weight ${weight.toFixed(2)} (range 0.20–2.00, neutral 1.00)`}>
-      <span aria-hidden>{glyph}</span> trust <span className="tabular-nums font-semibold">{weight.toFixed(2)}</span>
+      <span aria-hidden>{glyph}</span> Trust <span className="tabular-nums font-semibold">{weight.toFixed(2)}x</span>
     </Badge>
+  );
+}
+
+/** Domain chip for a news source: first letter in a badge plus the host name (no third-party favicon requests). */
+export function DomainBadge({ url, name }: { url: string; name: string }) {
+  let host = "";
+  try {
+    host = url ? new URL(url).hostname.replace(/^www\./, "") : "";
+  } catch {
+    host = "";
+  }
+  const initial = (name || host || "?").trim().charAt(0).toUpperCase();
+  return (
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 py-0.5 pl-0.5 pr-2 text-[11px] text-slate-600">
+      <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-ink-900 text-[10px] font-bold text-gold">{initial}</span>
+      <span className="truncate">{host || name || "source"}</span>
+    </span>
   );
 }
