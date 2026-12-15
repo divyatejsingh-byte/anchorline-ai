@@ -365,7 +365,16 @@ export default function KarthikView({
         </Card>
       </div>
 
-      <Card title="Email & policy control log" subtitle="Inbound mail from the authorised sender, parsed rule changes, confirmations and outbound reports. Other senders are logged but can never change policy.">
+      <Card
+        title="Email & policy control log"
+        subtitle="Inbound mail from the authorised sender, parsed rule changes, confirmations and outbound reports. Other senders are logged but can never change policy."
+        right={
+          <div className="text-right text-[11px] leading-snug text-slate-500">
+            <div>Daily report → <span className="font-medium text-slate-800 wrap-anywhere">{k.mail.reportTo}</span></div>
+            <div>Policy changes accepted from {k.mail.policySenderCount} sender{k.mail.policySenderCount === 1 ? "" : "s"}</div>
+          </div>
+        }
+      >
         {k.emails.length === 0 ? (
           <Empty>No emails yet. Send an instruction from squad_1@pg27.mesaschool.co (e.g. “Reduce max position size to 5%”) — it is picked up within 15 minutes.</Empty>
         ) : (
