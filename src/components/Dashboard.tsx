@@ -5,6 +5,7 @@ import type { DashboardData } from "@/lib/dashboard";
 import AnandView from "./AnandView";
 import FamilyView from "./FamilyView";
 import KarthikView from "./KarthikView";
+import KeyPanel from "./KeyPanel";
 import OperatorDrawer from "./OperatorDrawer";
 import Link from "next/link";
 import { istDateTime } from "./format";
@@ -190,7 +191,13 @@ export default function Dashboard({ initialView, initialFamily }: { initialView:
         )}
       </main>
 
-      <footer className="mx-auto max-w-[1320px] px-6 pb-8 text-center text-[11px] text-slate-500">
+      {data && (
+        <div className="mx-auto max-w-[1320px] px-4 sm:px-6">
+          <KeyPanel sandbox={data.sandbox.active} />
+        </div>
+      )}
+
+      <footer className="mx-auto max-w-[1320px] px-6 pb-8 pt-6 text-center text-[11px] text-slate-500">
         Paper trading only — no real money. Times shown in IST. Auto-refreshes every 30 seconds.
       </footer>
     </div>
