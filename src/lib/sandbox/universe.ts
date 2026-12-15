@@ -1,0 +1,33 @@
+/** Fictional-price universe for the sandbox broker. Prices are illustrative only, not market data. */
+export const SIM_UNIVERSE: Record<string, { name: string; price: number; exchange: string }> = {
+  AAPL: { name: "Apple", price: 235, exchange: "NASDAQ" },
+  MSFT: { name: "Microsoft", price: 430, exchange: "NASDAQ" },
+  NVDA: { name: "NVIDIA", price: 140, exchange: "NASDAQ" },
+  AMZN: { name: "Amazon", price: 220, exchange: "NASDAQ" },
+  GOOGL: { name: "Alphabet", price: 175, exchange: "NASDAQ" },
+  META: { name: "Meta Platforms", price: 610, exchange: "NASDAQ" },
+  TSLA: { name: "Tesla", price: 350, exchange: "NASDAQ" },
+  AMD: { name: "Advanced Micro Devices", price: 130, exchange: "NASDAQ" },
+  NFLX: { name: "Netflix", price: 890, exchange: "NASDAQ" },
+  JPM: { name: "JPMorgan Chase", price: 245, exchange: "NYSE" },
+  BAC: { name: "Bank of America", price: 45, exchange: "NYSE" },
+  XOM: { name: "Exxon Mobil", price: 110, exchange: "NYSE" },
+  CVX: { name: "Chevron", price: 150, exchange: "NYSE" },
+  LLY: { name: "Eli Lilly", price: 780, exchange: "NYSE" },
+  UNH: { name: "UnitedHealth", price: 520, exchange: "NYSE" },
+  JNJ: { name: "Johnson & Johnson", price: 155, exchange: "NYSE" },
+  PFE: { name: "Pfizer", price: 26, exchange: "NYSE" },
+  MRK: { name: "Merck", price: 98, exchange: "NYSE" },
+  WMT: { name: "Walmart", price: 90, exchange: "NYSE" },
+  COST: { name: "Costco", price: 970, exchange: "NASDAQ" },
+  HD: { name: "Home Depot", price: 395, exchange: "NYSE" },
+  KO: { name: "Coca-Cola", price: 62, exchange: "NYSE" },
+  CAT: { name: "Caterpillar", price: 380, exchange: "NYSE" },
+  DE: { name: "Deere & Company", price: 410, exchange: "NYSE" },
+  BA: { name: "Boeing", price: 175, exchange: "NYSE" },
+  GE: { name: "GE Aerospace", price: 200, exchange: "NYSE" },
+  NEE: { name: "NextEra Energy", price: 75, exchange: "NYSE" },
+  DIS: { name: "Walt Disney", price: 112, exchange: "NYSE" },
+};
+
+export const SIM_SOURCES = ["Benzinga", "Reuters", "CNBC", "Bloomberg", "SEC EDGAR", "MarketWatch"];

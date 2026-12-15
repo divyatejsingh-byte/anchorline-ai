@@ -1,0 +1,75 @@
+name: Anchorline scheduler
+
+# GitHub Actions is the PRIMARY scheduler (free tier, minute-level cron).
+# Vercel Cron (vercel.json) is a once-a-day backup on Hobby; every endpoint is idempotent, so
+# overlapping triggers are de-duplicated server-side.
+#
+# All cron times are UTC.  US market 14:30–21:00 UTC (EST) = 8:00 PM – 2:30 AM IST.
+# Repository secrets required:  APP_URL (https://your-app.vercel.app, no trailing slash)  and  CRON_SECRET.
+
+on:
+  schedule:
+    - cron: "0,30 14-20 * * 1-5"   # monitor: sync fills, enforce 3-day exits, snapshot (every 30 min)
+    - cron: "45 13 * * 1-5"        # trade cycle: pre-market 13:45 UTC = 19:15 IST
+    - cron: "0 15 * * 1-5"         # trade cycle: mid-session
+    - cron: "30 16 * * 1-5"        # trade cycle: mid-session
+    - cron: "0 18 * * 1-5"         # trade cycle: mid-session
+    - cron: "30 19 * * 1-5"        # trade cycle: last of the day
+    - cron: "*/15 13-21 * * *"     # email sync every 15 min around the session
+    - cron: "7 0-12,22-23 * * *"   # email sync hourly otherwise
+    - cron: "0 14 * * 1-5"         # daily pre-market report: 14:00 UTC = 19:30 IST
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "Endpoint to call now"
+        required: true
+        default: "monitor"
+        type: choice
+        options: [monitor, trade-cycle, email-sync, daily-report]
+      force:
+        description: "Bypass the idempotency window (manual re-run)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  call:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    concurrency:
+      group: anchorline-${{ github.event.schedule || inputs.job }}
+      cancel-in-progress: false
+    steps:
+      - name: Resolve endpoint
+        id: r
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_JOB: ${{ inputs.job }}
+          INPUT_FORCE: ${{ inputs.force }}
+        run: |
+          case "$SCHEDULE" in
+            "0,30 14-20 * * 1-5") E=monitor ;;
+            "45 13 * * 1-5"|"0 15 * * 1-5"|"30 16 * * 1-5"|"0 18 * * 1-5"|"30 19 * * 1-5") E=trade-cycle ;;
+            "*/15 13-21 * * *"|"7 0-12,22-23 * * *") E=email-sync ;;
+            "0 14 * * 1-5") E=daily-report ;;
+            "") E="$INPUT_JOB" ;;
+            *) echo "Unknown schedule: $SCHEDULE"; exit 1 ;;
+          esac
+          Q=""
+          if [ "$INPUT_FORCE" = "true" ]; then Q="?force=1"; fi
+          echo "endpoint=$E$Q" >> "$GITHUB_OUTPUT"
+
+      - name: Call /api/cron/${{ steps.r.outputs.endpoint }}
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          ENDPOINT: ${{ steps.r.outputs.endpoint }}
+        run: |
+          set -euo pipefail
+          curl -sS --fail-with-body --retry 3 --retry-delay 15 --retry-all-errors --max-time 290 \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${APP_URL%/}/api/cron/${ENDPOINT}"
+          echo

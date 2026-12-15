@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "crons": [
+    { "path": "/api/cron/trade-cycle", "schedule": "45 13 * * 1-5" },
+    { "path": "/api/cron/daily-report", "schedule": "0 14 * * 1-5" }
+  ]
+}

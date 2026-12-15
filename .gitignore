@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.claude/settings.local.json
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+data/

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "crons": [
+    { "path": "/api/cron/monitor", "schedule": "0,30 14-20 * * 1-5" },
+    { "path": "/api/cron/trade-cycle", "schedule": "45 13 * * 1-5" },
+    { "path": "/api/cron/trade-cycle", "schedule": "0 15 * * 1-5" },
+    { "path": "/api/cron/trade-cycle", "schedule": "30 16 * * 1-5" },
+    { "path": "/api/cron/trade-cycle", "schedule": "0 18 * * 1-5" },
+    { "path": "/api/cron/trade-cycle", "schedule": "30 19 * * 1-5" },
+    { "path": "/api/cron/email-sync", "schedule": "*/15 * * * *" },
+    { "path": "/api/cron/daily-report", "schedule": "0 14 * * 1-5" }
+  ]
+}
